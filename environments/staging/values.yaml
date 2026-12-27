@@ -1,6 +1,6 @@
 image:
   repository: ted0011/devops-task-app
-  tag: "initial"
+  tag: "6a45c49a9d0b"
 environment: staging
 ingress:
   host: staging.app.localhost
