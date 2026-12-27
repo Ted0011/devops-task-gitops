@@ -1,0 +1,27 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: app-staging
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://github.com/Ted0011/devops-task-infra.git
+      targetRevision: main
+      path: helm/app
+      helm:
+        releaseName: app
+        valueFiles:
+          - $values/environments/staging/values.yaml
+    - repoURL: https://github.com/Ted0011/devops-task-gitops.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: staging
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
