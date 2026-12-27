@@ -1,6 +1,6 @@
 image:
   repository: ted0011/devops-task-app
-  tag: "initial"
+  tag: "97c1180c4624"
 environment: production
 ingress:
   host: app.localhost
