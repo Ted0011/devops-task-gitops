@@ -1,0 +1,33 @@
+fullnameOverride: kps
+alertmanager:
+  enabled: false
+# K3s does not expose these components as separate pods
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+kubeEtcd:
+  enabled: false
+prometheus:
+  prometheusSpec:
+    retention: 2d
+    enableRemoteWriteReceiver: true
+    resources:
+      requests: {cpu: 100m, memory: 400Mi}
+      limits: {memory: 1Gi}
+grafana:
+  admin:
+    existingSecret: grafana-admin
+  additionalDataSources:
+    - name: Loki
+      type: loki
+      url: http://loki.monitoring.svc:3100
+      access: proxy
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+prometheus-node-exporter:
+  # WSL2 does not support the host root mount propagation
+  hostRootFsMount:
+    enabled: false
