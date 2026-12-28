@@ -1,0 +1,90 @@
+alloy:
+  mounts:
+    extra:
+      - name: kubelet-pods
+        mountPath: /var/lib/kubelet/pods
+        readOnly: true
+  configMap:
+    content: |
+      discovery.kubernetes "pods" {
+        role = "pod"
+      }
+
+      // 1. stdout logs from every pod
+      discovery.relabel "logs" {
+        targets = discovery.kubernetes.pods.targets
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+      }
+
+      loki.source.kubernetes "pods" {
+        targets    = discovery.relabel.logs.output
+        forward_to = [loki.write.default.receiver]
+      }
+
+      // 2. file logs written by the app into its emptyDir volume
+      local.file_match "app" {
+        path_targets = [{
+          __path__ = "/var/lib/kubelet/pods/*/volumes/kubernetes.io~empty-dir/logs/app.log",
+          job      = "app-file",
+        }]
+      }
+
+      loki.source.file "app" {
+        targets    = local.file_match.app.targets
+        forward_to = [loki.write.default.receiver]
+      }
+
+      loki.write "default" {
+        endpoint {
+          url = "http://loki.monitoring.svc:3100/loki/api/v1/push"
+        }
+      }
+
+      // 3. application metrics
+      discovery.relabel "app" {
+        targets = discovery.kubernetes.pods.targets
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app"]
+          regex         = "app"
+          action        = "keep"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+      }
+
+      prometheus.scrape "app" {
+        targets      = discovery.relabel.app.output
+        metrics_path = "/metrics/"
+        job_name     = "devops-task-app"
+        forward_to   = [prometheus.remote_write.default.receiver]
+      }
+
+      prometheus.remote_write "default" {
+        endpoint {
+          url = "http://kps-prometheus.monitoring.svc:9090/api/v1/write"
+        }
+      }
+controller:
+  type: daemonset
+  volumes:
+    extra:
+      - name: kubelet-pods
+        hostPath:
+          path: /var/lib/kubelet/pods
